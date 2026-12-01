@@ -73,6 +73,24 @@ class AppelParClasseTests(ElevesTestsBase):
         self.assertEqual(client.get("/api/v1/absences/appel/", {"classe": self.classe_a.id}).status_code, 403)
         self.assertEqual(client.get("/api/v1/absences/classes/").status_code, 403)
 
+    def test_grande_classe_liste_complete(self):
+        """Plus de 300 élèves dans une classe : tous sont renvoyés, sans pagination."""
+        from apps.students.models import Eleve
+
+        eleves = Eleve.objects.bulk_create([
+            Eleve(etablissement=self.etab, nom=f"GRAND{i:03d}", prenom="Ali", sexe="M", matricule=f"GS-GRD-{i:04d}",
+                  date_naissance=datetime.date(2010, 1, 1) + datetime.timedelta(days=i))
+            for i in range(320)
+        ])
+        Inscription.objects.bulk_create([
+            Inscription(eleve=e, classe=self.classe_b, annee_scolaire=self.classe_b.annee_scolaire) for e in eleves
+        ])
+        with self.assertNumQueries(4):  # nombre de requêtes constant, quel que soit l'effectif
+            r = self.appel(self.classe_b)
+        self.assertEqual((r.data["effectif"], len(r.data["eleves"])), (330, 330))
+        a = next(c for c in self.client.get("/api/v1/absences/classes/").data["classes"] if c["id"] == self.classe_b.id)
+        self.assertEqual(a["effectif"], 330)
+
     def test_date_par_defaut_aujourd_hui(self):
         r = self.client.get("/api/v1/absences/classes/")
         self.assertEqual(r.status_code, 200)
