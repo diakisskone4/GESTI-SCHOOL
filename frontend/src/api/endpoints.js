@@ -62,7 +62,14 @@ export const corbeilleApi = {
   vider: () => api.post("/corbeille/vider/").then((r) => r.data),
 };
 export const inscriptionsApi = resource("/inscriptions");
-export const absencesApi = resource("/absences");
+export const absencesApi = {
+  ...resource("/absences"),
+  // Classes avec effectif, absents et retards du jour
+  classes: (date) => api.get("/absences/classes/", { params: { date } }).then((r) => r.data),
+  // Appel d'une classe : tous les élèves inscrits et leur état du jour
+  appel: (classe, date) => api.get("/absences/appel/", { params: { classe, date } }).then((r) => r.data),
+  enregistrerAppel: (classe, date, lignes) => api.post("/absences/appel/", { classe, date, lignes }).then((r) => r.data),
+};
 export const sanctionsRecompensesApi = resource("/sanctions-recompenses");
 export const cartesScolairesApi = {
   ...resource("/cartes-scolaires"),

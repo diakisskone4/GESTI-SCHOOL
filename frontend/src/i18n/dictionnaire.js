@@ -982,6 +982,29 @@ inscrits	enrolled	مسجلون
 élève inscrit	enrolled student	تلميذ مسجل
 sur	of	من أصل
 Affichage	Showing	العرض
+Présent	Present	حاضر
+Absent	Absent	غائب
+Présence	Attendance	الحضور
+Appel par classe	Roll call by class	المناداة حسب القسم
+Historique des signalements	Report history	سجل التبليغات
+élève(s) dans la classe	student(s) in the class	تلميذ في القسم
+présent(s)	present	حاضر
+absent(s)	absent	غائب
+retard(s)	late	متأخر
+abs.	abs.	غياب
+ret.	late	تأخر
+Tous présents	All present	الكل حاضر
+Rechercher un élève...	Search for a student...	البحث عن تلميذ...
+Aucun élève inscrit dans cette classe.	No student enrolled in this class.	لا يوجد تلميذ مسجل في هذا القسم.
+Enregistrer l'appel	Save the roll call	حفظ المناداة
+Fermer l'appel	Close the roll call	إغلاق المناداة
+Motif (facultatif)	Reason (optional)	السبب (اختياري)
+Durée du retard (minutes)	Lateness (minutes)	مدة التأخر (بالدقائق)
+Date de l'appel	Roll call date	تاريخ المناداة
+signalement(s)	report(s)	تبليغ
+N°	No.	رقم
+min	min	د
+dans	in	في
 une colonne « Classe » dans le tableau ;	a “Class” column in the table;	عمود «القسم» في الجدول؛
 un titre au-dessus du tableau (« Classe : 6e A ») ;	a title above the table (“Class: 6e A”);	عنوان فوق الجدول («القسم: 6e A»)؛
 `;
@@ -1001,6 +1024,12 @@ export const MODELES = [
   [/^Bonjour, (.+)$/, "Hello, $1", "مرحبًا، $1"],
   [/^(\d+) élève\(s\) inscrit\(s\) avec succès\.$/, "$1 student(s) enrolled successfully.", "تم تسجيل $1 تلميذ بنجاح."],
   [/^Ex ?: (.+)$/, "e.g. $1", "مثال: $1"],
+  [/^Appel — Classe (.+)$/, "Roll call — Class $1", "المناداة — القسم $1"],
+  [/^Appel enregistré : (\d+) absent\(s\), (\d+) retard\(s\) sur (\d+) élève\(s\)\.$/,
+    "Roll call saved: $1 absent, $2 late out of $3 student(s).", "تم حفظ المناداة: $1 غائب، $2 متأخر من أصل $3 تلميذ."],
+  [/^\((\d+) élève\(s\) dans la classe\)$/, "($1 student(s) in the class)", "($1 تلميذ في القسم)"],
+  [/^(.+) — (\d+) élève\(s\)$/, "$1 — $2 student(s)", "$1 — $2 تلميذ"],
+  [/^Retard \((\d+) min\)$/, "Late ($1 min)", "تأخر ($1 د)"],
 ];
 
 export const DICTIONNAIRE = new Map(

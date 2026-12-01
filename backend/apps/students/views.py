@@ -1,5 +1,9 @@
+import datetime
+
 from django.core.files.base import ContentFile
-from django.db.models import Prefetch
+from django.db import transaction
+from django.db.models import Count, Prefetch, Q
+from django.utils import timezone
 from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import mixins, viewsets
@@ -9,6 +13,7 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.core.models import Classe
 from apps.core.pdf_utils import generer_carte_scolaire_pdf
 from apps.core.pagination import PaginationAjustable
 from apps.core.permissions import IsAdmin, IsAdminOrReadOnly, IsAdminOuSurveillant
@@ -240,6 +245,24 @@ def _scoper_par_eleve_ou_parent(qs, user, chemin="inscription__eleve"):
     return qs.none()
 
 
+def _date_parametre(valeur):
+    """Date AAAA-MM-JJ d'un paramètre (aujourd'hui si absent)."""
+    if not valeur:
+        return timezone.localdate()
+    try:
+        return datetime.date.fromisoformat(str(valeur))
+    except ValueError as exc:
+        raise ValidationError({"date": "Date invalide (format AAAA-MM-JJ)."}) from exc
+
+
+class IsPersonnelVieScolaire(IsAuthenticated):
+    """Appel des classes : administration, surveillants et enseignants."""
+
+    def has_permission(self, request, view):
+        user = request.user
+        return super().has_permission(request, view) and (user.est_admin or user.est_surveillant or user.est_enseignant)
+
+
 def _verifier_inscription_accessible(user, inscription):
     """Un surveillant ne peut agir que sur les élèves de ses établissements."""
     if user.est_surveillant and not user.etablissements.filter(pk=inscription.eleve.etablissement_id).exists():
@@ -249,16 +272,120 @@ def _verifier_inscription_accessible(user, inscription):
 class AbsenceViewSet(EtablissementScopedMixin, viewsets.ModelViewSet):
     etablissement_field = "inscription__eleve__etablissement"
     serializer_class = AbsenceSerializer
-    filterset_fields = ["inscription", "type_evenement", "justifiee", "date"]
+    pagination_class = PaginationAjustable
+    filterset_fields = ["inscription", "inscription__classe", "type_evenement", "justifiee", "date"]
 
     def get_queryset(self):
-        qs = Absence.objects.select_related("inscription__eleve")
+        qs = Absence.objects.select_related("inscription__eleve", "inscription__classe")
         return _scoper_par_eleve_ou_parent(qs, self.request.user)
 
     def get_permissions(self):
         if self.action in ("create", "update", "partial_update", "destroy"):
             return [IsAdminOuSurveillant()]
+        if self.action in ("classes", "appel"):
+            return [IsPersonnelVieScolaire()]
         return [IsAuthenticated()]
+
+    @action(detail=False, methods=["get"])
+    def classes(self, request):
+        """Classes de l'établissement actif avec leur effectif (inscriptions actives) et, pour ?date=
+        (aujourd'hui par défaut), le nombre d'absents et de retards signalés."""
+        jour = _date_parametre(request.query_params.get("date"))
+        actif = etablissement_actif_id(request.user)
+        classes = Classe.objects.select_related("annee_scolaire", "niveau")
+        if actif is not None:
+            classes = classes.filter(etablissement_id=actif)
+        if classes.filter(annee_scolaire__est_courante=True).exists():
+            classes = classes.filter(annee_scolaire__est_courante=True)
+        actives = Q(inscriptions__statut="active")
+        du_jour = Q(inscriptions__statut="active", inscriptions__absences__date=jour)
+        classes = classes.annotate(
+            effectif=Count("inscriptions", filter=actives, distinct=True),
+            absents=Count("inscriptions", filter=du_jour & Q(inscriptions__absences__type_evenement="absence"), distinct=True),
+            retards=Count("inscriptions", filter=du_jour & Q(inscriptions__absences__type_evenement="retard"), distinct=True),
+        ).order_by("niveau__ordre", "nom")
+        return Response({
+            "date": jour,
+            "classes": [
+                {"id": c.id, "nom": c.nom, "niveau": c.niveau.nom, "annee_scolaire": c.annee_scolaire.libelle,
+                 "effectif": c.effectif, "absents": c.absents, "retards": c.retards}
+                for c in classes
+            ],
+        })
+
+    @action(detail=False, methods=["get", "post"])
+    def appel(self, request):
+        """Appel d'une classe pour une journée.
+
+        GET ?classe=<id>&date=AAAA-MM-JJ : tous les élèves inscrits dans la classe, avec leur état du jour.
+        POST {classe, date, lignes: [{inscription, statut: present|absence|retard, justifiee, motif,
+        duree_minutes_retard}]} : enregistre l'appel en une fois (un « présent » efface le signalement du jour).
+        Seuls les signalements de la journée entière sont concernés, pas ceux d'un créneau précis.
+        """
+        donnees = request.query_params if request.method == "GET" else request.data
+        classe_id = donnees.get("classe")
+        if not str(classe_id or "").isdigit():
+            raise ValidationError({"classe": "Choisissez une classe."})
+        classe = classe_du_perimetre(request.user, classe_id)
+        jour = _date_parametre(donnees.get("date"))
+        inscriptions = list(
+            Inscription.objects.filter(classe=classe, statut="active").select_related("eleve")
+            .order_by("eleve__nom", "eleve__prenom")
+        )
+
+        if request.method == "POST":
+            lignes = donnees.get("lignes")
+            if not isinstance(lignes, list):
+                raise ValidationError({"lignes": "Liste des élèves attendue."})
+            par_id = {str(i.pk): i for i in inscriptions}
+            with transaction.atomic():
+                for ligne in lignes:
+                    inscription = par_id.get(str((ligne or {}).get("inscription")))
+                    if inscription is None:
+                        continue  # élève d'une autre classe ou qui n'y est plus inscrit
+                    statut = ligne.get("statut")
+                    du_jour = Absence.objects.filter(inscription=inscription, date=jour, creneau__isnull=True)
+                    if statut not in ("absence", "retard"):
+                        du_jour.delete()
+                        continue
+                    minutes = ligne.get("duree_minutes_retard")
+                    valeurs = {
+                        "type_evenement": statut,
+                        "justifiee": bool(ligne.get("justifiee")),
+                        "motif": str(ligne.get("motif") or "")[:255],
+                        "duree_minutes_retard": int(minutes) if statut == "retard" and str(minutes or "").isdigit() else None,
+                    }
+                    existante = du_jour.first()
+                    if existante:
+                        du_jour.exclude(pk=existante.pk).delete()
+                        for champ, valeur in valeurs.items():
+                            setattr(existante, champ, valeur)
+                        existante.save()
+                    else:
+                        Absence.objects.create(inscription=inscription, date=jour, signale_par=request.user, **valeurs)
+
+        signalements = {
+            a.inscription_id: a
+            for a in Absence.objects.filter(inscription__in=inscriptions, date=jour, creneau__isnull=True).order_by("created_at")
+        }
+        eleves = []
+        for insc in inscriptions:
+            a = signalements.get(insc.pk)
+            eleves.append({
+                "inscription": str(insc.pk), "eleve": str(insc.eleve_id), "matricule": insc.eleve.matricule,
+                "nom": insc.eleve.nom, "prenom": insc.eleve.prenom, "sexe": insc.eleve.sexe,
+                "statut": a.type_evenement if a else "present",
+                "justifiee": a.justifiee if a else False, "motif": a.motif if a else "",
+                "duree_minutes_retard": a.duree_minutes_retard if a else None,
+            })
+        return Response({
+            "classe": {"id": classe.id, "nom": classe.nom, "annee_scolaire": classe.annee_scolaire.libelle},
+            "date": jour,
+            "effectif": len(eleves),
+            "absents": sum(e["statut"] == "absence" for e in eleves),
+            "retards": sum(e["statut"] == "retard" for e in eleves),
+            "eleves": eleves,
+        })
 
     def perform_create(self, serializer):
         _verifier_inscription_accessible(self.request.user, serializer.validated_data["inscription"])

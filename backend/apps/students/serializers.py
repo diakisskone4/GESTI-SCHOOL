@@ -49,6 +49,7 @@ class InscriptionSerializer(serializers.ModelSerializer):
 
 class AbsenceSerializer(serializers.ModelSerializer):
     eleve_nom = serializers.CharField(source="inscription.eleve.__str__", read_only=True)
+    classe_nom = serializers.CharField(source="inscription.classe.nom", read_only=True)
 
     class Meta:
         model = Absence

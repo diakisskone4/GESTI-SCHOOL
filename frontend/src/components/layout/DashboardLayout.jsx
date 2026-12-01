@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import { Loader2 } from "lucide-react";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import MobileTabBar from "./MobileTabBar";
@@ -24,7 +25,10 @@ export default function DashboardLayout() {
         <PullToRefresh />
         {/* La clé relance l'animation d'entrée à chaque changement de page */}
         <main key={pathname} className="page-enter app-main flex-1 px-4 py-5 lg:px-8 lg:py-6">
-          <Outlet />
+          {/* Le menu reste affiché pendant le téléchargement d'un écran ouvert pour la première fois */}
+          <Suspense fallback={<div className="flex justify-center p-16"><Loader2 className="animate-spin text-brand-600" size={28} /></div>}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
       <MobileTabBar />

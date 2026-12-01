@@ -14,7 +14,8 @@ services:
     rootDir: backend
     plan: free
     buildCommand: ./build.sh
-    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+    # 2 processus × 4 fils : 8 requêtes traitées en même temps (un tableau de bord en lance une dizaine)
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --worker-class gthread --timeout 120
     # Route de santé sans données (la documentation de l'API est réservée aux administrateurs)
     healthCheckPath: /api/v1/sante/
     envVars:

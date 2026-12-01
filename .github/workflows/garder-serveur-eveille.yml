@@ -1,0 +1,34 @@
+# Garde l'API Render éveillée pendant les heures de cours.
+#
+# Sur l'offre gratuite de Render, l'API s'endort après 15 minutes sans visite : la première personne
+# qui ouvre l'application attend alors jusqu'à une minute. Ce travail appelle la route de santé
+# (/api/v1/sante/, sans aucune donnée) toutes les 10 minutes, du lundi au samedi de 6 h à 19 h
+# (heure du Mali = UTC). La nuit et le dimanche, l'API peut s'endormir.
+#
+# Adresse appelée : variable de dépôt API_SANTE_URL (Settings > Secrets and variables > Actions >
+# Variables), sinon l'adresse par défaut ci-dessous.
+name: Garder le serveur éveillé
+
+on:
+  schedule:
+    - cron: "*/10 6-18 * * 1-6"
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  reveil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Appeler la route de santé de l'API
+        env:
+          URL: ${{ vars.API_SANTE_URL || 'https://gesti-school.onrender.com/api/v1/sante/' }}
+        run: |
+          for essai in 1 2 3; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 90 "$URL" || true)
+            echo "Essai $essai : HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 10
+          done
+          echo "::warning::L'API ne répond pas (HTTP $code)."
