@@ -982,6 +982,8 @@ inscrits	enrolled	مسجلون
 élève inscrit	enrolled student	تلميذ مسجل
 sur	of	من أصل
 Affichage	Showing	العرض
+Liste complète	Full list	القائمة الكاملة
+Liste ouverte	List open	القائمة مفتوحة
 Présent	Present	حاضر
 Absent	Absent	غائب
 Présence	Attendance	الحضور
@@ -1030,6 +1032,9 @@ export const MODELES = [
   [/^\((\d+) élève\(s\) dans la classe\)$/, "($1 student(s) in the class)", "($1 تلميذ في القسم)"],
   [/^(.+) — (\d+) élève\(s\)$/, "$1 — $2 student(s)", "$1 — $2 تلميذ"],
   [/^Retard \((\d+) min\)$/, "Late ($1 min)", "تأخر ($1 د)"],
+  [/^Ouvrir la liste complète de la classe (.+) \((\d+) élève\(s\)\)$/,
+    "Open the full list of class $1 ($2 student(s))", "فتح القائمة الكاملة للقسم $1 ($2 تلميذ)"],
+  [/^\((\d+)\)$/, "($1)", "($1)"],
 ];
 
 export const DICTIONNAIRE = new Map(

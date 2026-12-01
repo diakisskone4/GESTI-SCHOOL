@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, CheckCheck, Clock, Loader2, Plus, Save, Search, UserCheck, UserX, Users, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CalendarDays, CheckCheck, Clock, ListChecks, Loader2, Plus, Save, Search, UserCheck, UserX, Users, X } from "lucide-react";
 import PageHeader from "../../components/ui/PageHeader";
 import DataTable from "../../components/ui/DataTable";
 import Modal from "../../components/ui/Modal";
@@ -17,7 +17,7 @@ const STATUTS = [
 ];
 
 /** Appel d'une classe : tous les élèves inscrits, chacun présent, absent ou en retard. */
-function AppelClasse({ classe, date, onFermer, onEnregistre }) {
+function AppelClasse({ classe, date, onFermer, onEnregistre, ref }) {
   const { notify } = useToast();
   const [appel, setAppel] = useState(null);
   const [lignes, setLignes] = useState([]);
@@ -66,7 +66,7 @@ function AppelClasse({ classe, date, onFermer, onEnregistre }) {
   };
 
   return (
-    <section className="card overflow-hidden">
+    <section ref={ref} className="card scroll-mt-4 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div>
           <h2 className="text-lg font-bold text-slate-900">Appel — Classe {classe.nom}</h2>
@@ -191,8 +191,9 @@ function SignalementModal({ open, onClose, classes, dateInitiale, onEnregistre }
   const [form, setForm] = useState(vide);
   const [eleves, setEleves] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [recherche, setRecherche] = useState("");
 
-  useEffect(() => { if (open) { setForm({ ...vide, date: dateInitiale }); setEleves(null); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setForm({ ...vide, date: dateInitiale }); setEleves(null); setRecherche(""); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!form.classe) return;
@@ -231,22 +232,75 @@ function SignalementModal({ open, onClose, classes, dateInitiale, onEnregistre }
       <form id="absence-form" onSubmit={envoyer} className="space-y-4">
         <div>
           <label className="label">Classe</label>
-          <select required className="input" value={form.classe} onChange={(e) => setForm({ ...form, classe: e.target.value, inscription: "" })}>
-            <option value="">Sélectionner une classe...</option>
-            {classes.map((c) => <option key={c.id} value={c.id}>{c.nom} — {c.effectif} élève(s)</option>)}
-          </select>
+          {/* Un bouton par classe : un clic charge la liste complète de ses élèves */}
+          <div className="flex flex-wrap gap-2">
+            {classes.map((c) => {
+              const choisie = String(form.classe) === String(c.id);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-pressed={choisie}
+                  onClick={() => { setForm({ ...form, classe: c.id, inscription: "" }); setRecherche(""); }}
+                  className={`rounded-xl border px-3 py-1.5 text-sm font-semibold transition-colors ${
+                    choisie ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-brand-400 hover:bg-brand-50"
+                  }`}
+                >
+                  <span translate="no">{c.nom}</span>{" "}
+                  <span className={`text-xs font-normal ${choisie ? "text-white/80" : "text-slate-400"}`}>({c.effectif})</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <div>
-          <label className="label">
-            Élève {eleves && <span className="font-normal text-slate-400">({eleves.length} élève(s) dans la classe)</span>}
-          </label>
-          <select required className="input" disabled={!form.classe || !eleves} value={form.inscription} onChange={(e) => setForm({ ...form, inscription: e.target.value })}>
-            <option value="">{form.classe && !eleves ? "Chargement..." : "Sélectionner un élève..."}</option>
-            {(eleves || []).map((el) => (
-              <option key={el.inscription} value={el.inscription}>{el.nom} {el.prenom} ({el.matricule})</option>
-            ))}
-          </select>
-        </div>
+        {form.classe && (
+          <div>
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <label className="label mb-0">
+                Élève {eleves && <span className="font-normal text-slate-400">({eleves.length} élève(s) dans la classe)</span>}
+              </label>
+              <div className="relative">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher un élève..." className="input w-48 py-1 pl-9 text-xs" />
+              </div>
+            </div>
+            {!eleves ? (
+              <div className="flex justify-center py-6"><Loader2 className="animate-spin text-brand-600" size={22} /></div>
+            ) : eleves.length === 0 ? (
+              <p className="py-4 text-center text-sm text-slate-500">Aucun élève inscrit dans cette classe.</p>
+            ) : (
+              <div className="max-h-64 overflow-y-auto rounded-xl border border-slate-200" role="radiogroup" aria-label="Élève">
+                {eleves
+                  .filter((el) => `${el.nom} ${el.prenom} ${el.matricule}`.toLowerCase().includes(recherche.trim().toLowerCase()))
+                  .map((el) => {
+                    const choisi = form.inscription === el.inscription;
+                    return (
+                      <button
+                        key={el.inscription}
+                        type="button"
+                        role="radio"
+                        aria-checked={choisi}
+                        onClick={() => setForm({ ...form, inscription: el.inscription })}
+                        className={`flex w-full items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 text-left text-sm last:border-b-0 ${
+                          choisi ? "bg-brand-50 font-semibold text-brand-700" : "hover:bg-slate-50"
+                        }`}
+                      >
+                        <span translate="no">{el.nom} {el.prenom}</span>
+                        <span className="flex items-center gap-2">
+                          {el.statut !== "present" && (
+                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${el.statut === "absence" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>
+                              {el.statut === "absence" ? "Absent" : "Retard"}
+                            </span>
+                          )}
+                          <span className="font-mono text-[11px] text-slate-400" translate="no">{el.matricule}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
+            )}
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="label">Type</label>
@@ -298,6 +352,12 @@ export default function AbsencesPage() {
   );
 
   const apresEnregistrement = () => { rechargerClasses(); reload(); };
+
+  // À l'ouverture d'une classe, on fait défiler jusqu'à sa liste (sinon elle peut être hors de l'écran)
+  const zoneAppel = useRef(null);
+  useEffect(() => {
+    if (classeOuverte) zoneAppel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [classeOuverte?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const total = classes.reduce((s, c) => ({ effectif: s.effectif + c.effectif, absents: s.absents + c.absents, retards: s.retards + c.retards }), { effectif: 0, absents: 0, retards: 0 });
 
   return (
@@ -343,13 +403,14 @@ export default function AbsencesPage() {
                   key={c.id}
                   onClick={() => setClasseOuverte(ouverte ? null : c)}
                   aria-pressed={ouverte}
-                  className={`card p-4 text-left transition-all hover:shadow-md ${ouverte ? "ring-2 ring-brand-500" : ""}`}
+                  title={`Ouvrir la liste complète de la classe ${c.nom} (${c.effectif} élève(s))`}
+                  className={`card flex flex-col p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-md ${ouverte ? "ring-2 ring-brand-500" : ""}`}
                 >
-                  <p className="truncate font-bold text-slate-900" translate="no">{c.nom}</p>
+                  <p className="line-clamp-2 font-bold leading-tight text-slate-900" translate="no">{c.nom}</p>
                   <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
                     <Users size={12} /> <span className="tabular-nums font-semibold text-slate-700">{c.effectif}</span> élève(s)
                   </p>
-                  <div className="mt-2 flex flex-wrap gap-1 text-[11px] font-semibold">
+                  <div className="mb-3 mt-2 flex flex-wrap gap-1 text-[11px] font-semibold">
                     <span className={`rounded-full px-2 py-0.5 ${c.absents ? "bg-rose-50 text-rose-700" : "bg-slate-100 text-slate-400"}`}>
                       <span className="tabular-nums">{c.absents}</span> abs.
                     </span>
@@ -357,6 +418,13 @@ export default function AbsencesPage() {
                       <span className="tabular-nums">{c.retards}</span> ret.
                     </span>
                   </div>
+                  <span
+                    className={`mt-auto flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 py-1.5 pt-1.5 text-[11px] font-semibold ${
+                      ouverte ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-700"
+                    }`}
+                  >
+                    <ListChecks size={14} /> {ouverte ? "Liste ouverte" : "Liste complète"}
+                  </span>
                 </button>
               );
             })}
@@ -366,6 +434,7 @@ export default function AbsencesPage() {
 
       {classeOuverte && (
         <AppelClasse
+          ref={zoneAppel}
           key={`${classeOuverte.id}-${date}`}
           classe={classeOuverte}
           date={date}
