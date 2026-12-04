@@ -19,3 +19,9 @@ class PaginationEmploiDuTemps(PaginationAjustable):
     """Un emploi du temps s'affiche toujours en entier : couper la liste ferait disparaître des cours."""
     page_size = 5000
     max_page_size = 5000
+
+
+class PaginationListeComplete(PaginationAjustable):
+    """Listes affichées en entier dans les formulaires (employés, bulletins du mois...) :
+    25 lignes par défaut, ?page_size= jusqu'à 5000 pour tout récupérer en une fois."""
+    max_page_size = 5000

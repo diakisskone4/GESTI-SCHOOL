@@ -982,6 +982,37 @@ inscrits	enrolled	مسجلون
 élève inscrit	enrolled student	تلميذ مسجل
 sur	of	من أصل
 Affichage	Showing	العرض
+Factures par classe	Invoices by class	الفواتير حسب القسم
+Voir les factures	View invoices	عرض الفواتير
+Facturer toute la classe	Invoice the whole class	فوترة القسم كاملًا
+Facturer	Invoice	فوترة
+Factures non soldées	Unsettled invoices	فواتير غير مسددة
+Reste à payer	Left to pay	المتبقي للدفع
+À jour	Up to date	مسدد
+à jour	up to date	مسدد
+Boursier	Scholarship holder	ممنوح
+Remise (FCFA)	Discount (FCFA)	التخفيض (فرنك إفريقي)
+Tout sélectionner	Select all	تحديد الكل
+Tout désélectionner	Deselect all	إلغاء تحديد الكل
+Élèves	Students	التلاميذ
+Créer la facture	Create the invoice	إنشاء الفاتورة
+Tous les statuts	All statuses	كل الحالات
+Rechercher par nom ou matricule...	Search by name or student ID...	البحث بالاسم أو رقم التسجيل...
+Fermer la liste	Close the list	إغلاق القائمة
+Sélectionner	Select	تحديد
+facture(s)	invoice(s)	فاتورة
+Rechercher un employé...	Search for an employee...	البحث عن موظف...
+Enseignants	Teachers	المعلمون
+Administratifs	Administrative staff	الإداريون
+Surveillants	Supervisors	المراقبون
+Personnel technique	Technical staff	الطاقم التقني
+Autres	Others	آخرون
+Déjà généré	Already generated	أُنشئ مسبقًا
+Un bulletin existe déjà pour ce mois	A payslip already exists for this month	يوجد كشف راتب لهذا الشهر
+Aucun employé.	No employee.	لا يوجد موظف.
+Sélectionné :	Selected:	المحدد:
+employé(s) actif(s)	active employee(s)	موظف نشط
+bulletin(s) ce mois-ci pour	payslip(s) this month for	كشف راتب هذا الشهر لـ
 Liste complète	Full list	القائمة الكاملة
 Liste ouverte	List open	القائمة مفتوحة
 Présent	Present	حاضر
@@ -1035,6 +1066,13 @@ export const MODELES = [
   [/^Ouvrir la liste complète de la classe (.+) \((\d+) élève\(s\)\)$/,
     "Open the full list of class $1 ($2 student(s))", "فتح القائمة الكاملة للقسم $1 ($2 تلميذ)"],
   [/^\((\d+)\)$/, "($1)", "($1)"],
+  [/^Reste (.+ FCFA)$/, "Left $1", "المتبقي $1"],
+  [/^Reste à recouvrer : (.+)$/, "Left to collect: $1", "المتبقي للتحصيل: $1"],
+  [/^Facturer (\d+) élève\(s\)$/, "Invoice $1 student(s)", "فوترة $1 تلميذ"],
+  [/^Créer (\d+) factures$/, "Create $1 invoices", "إنشاء $1 فواتير"],
+  [/^(\d+) facture\(s\) créée\(s\)\.$/, "$1 invoice(s) created.", "تم إنشاء $1 فاتورة."],
+  [/^\((\d+) élève\(s\) dans la classe · (\d+) sélectionné\(s\)\)$/, "($1 student(s) in the class · $2 selected)", "($1 تلميذ في القسم · $2 محدد)"],
+  [/^\((\d+) employé\(s\) actif\(s\)\)$/, "($1 active employee(s))", "($1 موظف نشط)"],
 ];
 
 export const DICTIONNAIRE = new Map(

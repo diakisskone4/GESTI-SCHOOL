@@ -38,6 +38,7 @@ class PaiementSerializer(serializers.ModelSerializer):
 
 class FactureFraisSerializer(serializers.ModelSerializer):
     eleve_nom = serializers.CharField(source="inscription.eleve.__str__", read_only=True)
+    classe_nom = serializers.CharField(source="inscription.classe.nom", read_only=True)
     montant_net = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
     montant_paye = serializers.SerializerMethodField()
     solde = serializers.SerializerMethodField()

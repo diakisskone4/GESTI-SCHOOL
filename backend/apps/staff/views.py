@@ -4,7 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.core.pagination import PaginationListeDeReference
+from apps.core.pagination import PaginationListeComplete, PaginationListeDeReference
 from apps.core.permissions import IsAdmin, IsAdminOrReadOnly, IsAdminOuComptable, IsEnseignant
 from apps.staff.models import Affectation, DocumentPedagogique, Employe, Enseignant, PresenceEmploye
 from apps.staff.serializers import (
@@ -22,6 +22,8 @@ class EmployeViewSet(EtablissementScopedMixin, viewsets.ModelViewSet):
     queryset = Employe.objects.select_related("user", "etablissement")
     serializer_class = EmployeSerializer
     permission_classes = [IsAdminOuComptable]
+    # ?page_size= jusqu'à 5000 : liste complète du personnel (formulaire « Nouveau bulletin de paie »)
+    pagination_class = PaginationListeComplete
     filterset_fields = ["etablissement", "type_employe", "actif"]
     search_fields = ["nom", "prenom", "matricule", "telephone"]
 

@@ -146,6 +146,12 @@ export const boursesApi = resource("/bourses");
 export const facturesApi = {
   ...resource("/factures"),
   pdfPath: (id) => `/factures/${id}/pdf/`,
+  // Classes : effectif, factures non soldées et reste à recouvrer
+  classes: () => api.get("/factures/classes/").then((r) => r.data),
+  // Tous les élèves d'une classe avec ce qu'il leur reste à payer
+  elevesClasse: (classe) => api.get("/factures/eleves_classe/", { params: { classe } }).then((r) => r.data),
+  // Même facture pour plusieurs élèves d'une classe
+  parClasse: (data) => api.post("/factures/par_classe/", data).then((r) => r.data),
 };
 export const paiementsApi = {
   ...resource("/paiements"),

@@ -6,6 +6,7 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.core.pagination import PaginationListeComplete
 from apps.core.pdf_utils import generer_bulletin_paie_pdf
 from apps.core.permissions import IsAdminOuComptable
 from apps.payroll.models import Avance, BulletinPaie, ContratSalaire, ElementSalaire, LigneBulletinPaie
@@ -52,6 +53,8 @@ class BulletinPaieViewSet(EtablissementScopedMixin, viewsets.ModelViewSet):
     etablissement_field = "employe__etablissement"
     serializer_class = BulletinPaieSerializer
     permission_classes = [IsAuthenticated]
+    # ?page_size= jusqu'à 5000 : tous les bulletins du mois s'affichent, pas seulement les 25 premiers
+    pagination_class = PaginationListeComplete
     filterset_fields = ["employe", "mois", "annee", "statut"]
 
     def get_queryset(self):

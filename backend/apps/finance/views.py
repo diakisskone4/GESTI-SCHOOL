@@ -1,17 +1,22 @@
 from datetime import timedelta
 
 from django.core.files.base import ContentFile
-from django.db.models import Sum
+from django.db import transaction
+from django.db.models import Count, F, Q, Sum
 from django.db.models.functions import TruncMonth
 from django.http import FileResponse
 from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.core.models import Classe
+from apps.core.pagination import PaginationAjustable
 from apps.core.permissions import IsAdminOuComptable
 from apps.finance.models import BaremeFrais, Bourse, FactureFrais, Paiement, TypeFrais
+from apps.students.models import Inscription
 from apps.finance.pdf import generer_facture_pdf, generer_recu_pdf, numero_facture
 from apps.finance.serializers import (
     BaremeFraisSerializer,
@@ -20,7 +25,7 @@ from apps.finance.serializers import (
     PaiementSerializer,
     TypeFraisSerializer,
 )
-from apps.core.tenancy import EtablissementScopedMixin, verifier_etablissement
+from apps.core.tenancy import EtablissementScopedMixin, classe_du_perimetre, etablissement_actif_id, verifier_etablissement
 
 
 def _scoper_par_eleve_ou_parent(qs, user, chemin):
@@ -67,17 +72,97 @@ class FactureFraisViewSet(EtablissementScopedMixin, viewsets.ModelViewSet):
     etablissement_field = "inscription__eleve__etablissement"
     etablissement_coherence = ("inscription__eleve__etablissement", "type_frais__etablissement")
     serializer_class = FactureFraisSerializer
-    filterset_fields = ["inscription", "inscription__eleve", "type_frais", "periode", "statut"]
+    pagination_class = PaginationAjustable
+    filterset_fields = ["inscription", "inscription__eleve", "inscription__classe", "type_frais", "periode", "statut"]
     search_fields = ["inscription__eleve__nom", "inscription__eleve__prenom", "inscription__eleve__matricule"]
 
     def get_queryset(self):
-        qs = FactureFrais.objects.select_related("inscription__eleve", "type_frais", "periode").prefetch_related("paiements")
+        qs = FactureFrais.objects.select_related("inscription__eleve", "inscription__classe", "type_frais", "periode").prefetch_related("paiements")
         return _scoper_par_eleve_ou_parent(qs, self.request.user, "inscription__eleve")
 
     def get_permissions(self):
-        if self.action in ("create", "update", "partial_update", "destroy"):
+        if self.action in ("create", "update", "partial_update", "destroy", "classes", "eleves_classe", "par_classe"):
             return [IsAdminOuComptable()]
         return [IsAuthenticated()]
+
+    @staticmethod
+    def _soldes_par(cle, factures):
+        """{valeur de `cle`: (nombre de factures non soldées, reste à payer)} pour des factures non annulées."""
+        dus = factures.values(cle).annotate(net=Sum(F("montant_du") - F("montant_remise")), nb=Count("id"))
+        payes = dict(
+            factures.filter(paiements__annule=False).values(cle).annotate(paye=Sum("paiements__montant"))
+            .values_list(cle, "paye")
+        )
+        ouvertes = dict(factures.exclude(statut="payee").values(cle).annotate(nb=Count("id")).values_list(cle, "nb"))
+        return {d[cle]: (ouvertes.get(d[cle], 0), float((d["net"] or 0) - (payes.get(d[cle]) or 0))) for d in dus}
+
+    @action(detail=False, methods=["get"])
+    def classes(self, request):
+        """Classes de l'établissement actif : effectif complet, factures non soldées et reste à recouvrer."""
+        actif = etablissement_actif_id(request.user)
+        classes = Classe.objects.select_related("annee_scolaire", "niveau")
+        if actif is not None:
+            classes = classes.filter(etablissement_id=actif)
+        if classes.filter(annee_scolaire__est_courante=True).exists():
+            classes = classes.filter(annee_scolaire__est_courante=True)
+        classes = classes.annotate(
+            effectif=Count("inscriptions", filter=Q(inscriptions__statut="active"), distinct=True)
+        ).order_by("niveau__ordre", "nom")
+        factures = FactureFrais.objects.filter(inscription__classe__in=classes).exclude(statut="annulee")
+        soldes = self._soldes_par("inscription__classe", factures)
+        return Response({"classes": [
+            {"id": c.id, "nom": c.nom, "niveau": c.niveau.nom, "annee_scolaire": c.annee_scolaire.libelle,
+             "effectif": c.effectif, "factures_ouvertes": soldes.get(c.id, (0, 0))[0], "reste": soldes.get(c.id, (0, 0))[1]}
+            for c in classes
+        ]})
+
+    @action(detail=False, methods=["get"])
+    def eleves_classe(self, request):
+        """?classe=<id> : tous les élèves inscrits dans la classe, avec ce qu'il leur reste à payer."""
+        classe_id = request.query_params.get("classe")
+        if not str(classe_id or "").isdigit():
+            raise ValidationError({"classe": "Choisissez une classe."})
+        classe = classe_du_perimetre(request.user, classe_id)
+        inscriptions = list(
+            Inscription.objects.filter(classe=classe, statut="active").select_related("eleve").order_by("eleve__nom", "eleve__prenom")
+        )
+        factures = FactureFrais.objects.filter(inscription__in=inscriptions).exclude(statut="annulee")
+        soldes = self._soldes_par("inscription", factures)
+        return Response({
+            "classe": {"id": classe.id, "nom": classe.nom, "annee_scolaire": classe.annee_scolaire.libelle},
+            "effectif": len(inscriptions),
+            "eleves": [
+                {"inscription": str(i.pk), "eleve": str(i.eleve_id), "nom": i.eleve.nom, "prenom": i.eleve.prenom,
+                 "matricule": i.eleve.matricule, "boursier": i.boursier,
+                 "factures_ouvertes": soldes.get(i.pk, (0, 0))[0], "reste": soldes.get(i.pk, (0, 0))[1]}
+                for i in inscriptions
+            ],
+        })
+
+    @action(detail=False, methods=["post"])
+    def par_classe(self, request):
+        """Crée la même facture pour plusieurs élèves d'une classe en une fois :
+        {classe, inscriptions: [...], type_frais, montant_du, montant_remise?, date_echeance, libelle?, periode?}."""
+        donnees = request.data
+        classe_id = donnees.get("classe")
+        if not str(classe_id or "").isdigit():
+            raise ValidationError({"classe": "Choisissez une classe."})
+        classe = classe_du_perimetre(request.user, classe_id)
+        choisies = {str(x) for x in (donnees.get("inscriptions") or [])}
+        inscriptions = [i for i in Inscription.objects.filter(classe=classe, statut="active") if str(i.pk) in choisies]
+        if not inscriptions:
+            raise ValidationError({"inscriptions": "Sélectionnez au moins un élève de la classe."})
+        commun = {c: donnees.get(c) for c in ("type_frais", "montant_du", "montant_remise", "date_echeance", "libelle", "periode")
+                  if donnees.get(c) not in (None, "")}
+        with transaction.atomic():
+            creees = []
+            for inscription in inscriptions:
+                serializer = self.get_serializer(data={**commun, "inscription": inscription.pk})
+                serializer.is_valid(raise_exception=True)
+                if serializer.validated_data["type_frais"].etablissement_id != classe.etablissement_id:
+                    raise PermissionDenied("Ce type de frais appartient à un autre établissement.")
+                creees.append(serializer.save())
+        return Response({"creees": len(creees)}, status=201)
 
     @action(detail=True, methods=["get"])
     def pdf(self, request, pk=None):
