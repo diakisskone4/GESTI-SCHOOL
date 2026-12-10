@@ -4,11 +4,17 @@ Site de présentation (publicité) de Gesti-Scolaire : HTML, CSS et JavaScript s
 
 | Fichier | Rôle |
 |---|---|
-| `index.html` | Contenu de la page (textes, sections, formulaire) |
-| `css/style.css` | Mise en page et couleurs (celles de l'application) |
+| `index.html` | Page d'accueil |
+| `contact/index.html` | Formulaire de démonstration |
+| `css/site.css` | Mise en page et couleurs (variables en haut du fichier) |
 | `js/config.js` | **Seul fichier à régler** : adresse de l'application, de l'API, téléphone, WhatsApp, email |
-| `js/main.js` | Menu mobile et envoi du formulaire |
-| `images/` | Captures de l'application (données fictives), affiche, image de partage |
+| `js/main.js` | Menu mobile, onglets, galerie de documents, vidéo et envoi du formulaire |
+| `images/ecrans/`, `images/documents/` | Captures de l'application et documents (données fictives) |
+| `images/partage-2.jpg` | Image affichée quand le lien est partagé (WhatsApp, Facebook) |
+| `video/` | Présentation de 2 min 30, chargée seulement au clic |
+| `fonts/` | Polices Gabarito et Atkinson Hyperlegible Next, hébergées sur le site |
+
+Les images sont gardées une semaine par les navigateurs : pour en remplacer une, donnez-lui un nouveau nom.
 
 ## Formulaire « Demander une démonstration »
 Les demandes sont envoyées à l'API (`POST /api/v1/public/demande-demo/`) et apparaissent dans la console de l'équipe,

@@ -53,6 +53,97 @@
   menu.addEventListener("click", function (e) { if (e.target.closest("a")) basculerMenu(false); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") basculerMenu(false); });
 
+  // ---------- Onglets qui changent l'écran affiché (profils, langues) ----------
+  document.querySelectorAll('[role="tablist"]').forEach(function (liste) {
+    var onglets = Array.prototype.slice.call(liste.querySelectorAll('[role="tab"]'));
+    var panneau = document.getElementById(onglets[0].getAttribute("aria-controls"));
+    var image = panneau.querySelector("img");
+    var legende = document.getElementById("legende-profil");
+
+    function choisir(onglet, focus) {
+      onglets.forEach(function (o) {
+        var actif = o === onglet;
+        o.setAttribute("aria-selected", String(actif));
+        o.tabIndex = actif ? 0 : -1;
+      });
+      panneau.setAttribute("aria-labelledby", onglet.id);
+      if (focus) onglet.focus();
+      if (onglet.dataset.legende) legende.textContent = onglet.dataset.legende;
+      // L'ancien écran reste affiché jusqu'à ce que le nouveau soit téléchargé
+      var suivante = new Image();
+      suivante.onload = function () {
+        if (onglet.getAttribute("aria-selected") !== "true") return;
+        image.src = onglet.dataset.image;
+        image.alt = onglet.dataset.alt;
+        panneau.classList.toggle("ecran--ar", "ar" in onglet.dataset);
+        image.classList.remove("entre");
+        void image.offsetWidth;
+        image.classList.add("entre");
+      };
+      suivante.src = onglet.dataset.image;
+    }
+
+    liste.addEventListener("click", function (e) {
+      var onglet = e.target.closest('[role="tab"]');
+      if (onglet) choisir(onglet, false);
+    });
+    liste.addEventListener("keydown", function (e) {
+      var i = onglets.indexOf(document.activeElement);
+      var n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: onglets.length - 1 }[e.key];
+      if (i < 0 || n === undefined) return;
+      e.preventDefault();
+      choisir(onglets[(n + onglets.length) % onglets.length], true);
+    });
+  });
+
+  // ---------- Documents : défilement et agrandissement ----------
+  var piste = document.getElementById("docs-piste");
+  if (piste) {
+    var avant = document.getElementById("docs-avant");
+    var apres = document.getElementById("docs-apres");
+    var majFleches = function () {
+      avant.disabled = piste.scrollLeft < 8;
+      apres.disabled = piste.scrollLeft + piste.clientWidth > piste.scrollWidth - 8;
+    };
+    var defiler = function (sens) {
+      var doux = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      piste.scrollBy({ left: sens * piste.clientWidth * 0.7, behavior: doux ? "smooth" : "auto" });
+    };
+    avant.addEventListener("click", function () { defiler(-1); });
+    apres.addEventListener("click", function () { defiler(1); });
+    piste.addEventListener("scroll", majFleches, { passive: true });
+    window.addEventListener("resize", majFleches);
+    window.addEventListener("load", majFleches);
+    majFleches();
+
+    var fenetreDoc = document.getElementById("fenetre-document");
+    piste.addEventListener("click", function (e) {
+      var choix = e.target.closest("[data-document]");
+      if (!choix) return;
+      var grand = fenetreDoc.querySelector("img");
+      grand.src = choix.dataset.document;
+      grand.alt = choix.querySelector("img").alt;
+      fenetreDoc.showModal();
+    });
+  }
+
+  // ---------- Fenêtres (vidéo et document) ----------
+  var fenetreVideo = document.getElementById("fenetre-video");
+  if (fenetreVideo) {
+    var video = fenetreVideo.querySelector("video");
+    document.getElementById("ouvrir-video").addEventListener("click", function () {
+      fenetreVideo.showModal();
+      var lecture = video.play();
+      if (lecture) lecture.catch(function () { /* le visiteur lance la lecture avec les commandes */ });
+    });
+    fenetreVideo.addEventListener("close", function () { video.pause(); });
+  }
+  document.querySelectorAll("dialog").forEach(function (fenetre) {
+    fenetre.addEventListener("click", function (e) {
+      if (e.target === fenetre || e.target.closest(".fermer")) fenetre.close();
+    });
+  });
+
   // ---------- Formulaire de démonstration (page /contact) ----------
   var formulaire = document.getElementById("formulaire");
   if (!formulaire) return;
