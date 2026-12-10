@@ -7,6 +7,11 @@ import CrudPage from "../../components/ui/CrudPage";
 import PageHeader from "../../components/ui/PageHeader";
 import { classesApi, niveauxApi, anneesScolairesApi, matieresApi, seriesApi, enseignantsApi } from "../../api/endpoints";
 
+// Chaque onglet affiche les 100 derniers éléments enregistrés ; la pagination donne accès aux plus anciens
+const DERNIERS = 100;
+// Menus déroulants du formulaire : liste entière, pas seulement la première page
+const TOUT = 500;
+
 const TABS = [
   { key: "classes", label: "Classes" },
   { key: "niveaux", label: "Niveaux" },
@@ -25,10 +30,10 @@ export default function ClassesPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const refresh = () => setRefreshKey((k) => k + 1);
 
-  const { data: niveaux } = useFetch(() => niveauxApi.list({ etablissement: etablissementId }), [etablissementId, refreshKey]);
+  const { data: niveaux } = useFetch(() => niveauxApi.list({ etablissement: etablissementId, page_size: TOUT }), [etablissementId, refreshKey]);
   const { data: annees } = useFetch(() => anneesScolairesApi.list({ etablissement: etablissementId }), [etablissementId, refreshKey]);
-  const { data: series } = useFetch(() => seriesApi.list(), [etablissementId, refreshKey]);
-  const { data: enseignants } = useFetch(() => enseignantsApi.list({ etablissement: etablissementId, ordering: "nom" }), [etablissementId, refreshKey]);
+  const { data: series } = useFetch(() => seriesApi.list({ page_size: TOUT }), [etablissementId, refreshKey]);
+  const { data: enseignants } = useFetch(() => enseignantsApi.list({ etablissement: etablissementId, ordering: "nom", page_size: TOUT }), [etablissementId, refreshKey]);
 
   const niveauOptions = (niveaux?.results || []).map((n) => ({ value: n.id, label: n.nom }));
   const anneeOptions = (annees?.results || []).map((a) => ({
@@ -107,6 +112,9 @@ export default function ClassesPage() {
         <CrudPage
           title=""
           apiResource={classesApi}
+          derniers={DERNIERS}
+          libelle="classe(s)"
+          onDataChange={refresh}
           filters={{ etablissement: etablissementId }}
           createDefaults={{
             etablissement: etablissementId,
@@ -136,6 +144,9 @@ export default function ClassesPage() {
         <CrudPage
           title=""
           apiResource={niveauxApi}
+          derniers={DERNIERS}
+          libelle="niveau(x)"
+          onDataChange={refresh}
           filters={{ etablissement: etablissementId }}
           createDefaults={{ etablissement: etablissementId }}
           fields={[
@@ -163,6 +174,9 @@ export default function ClassesPage() {
         <CrudPage
           title=""
           apiResource={matieresApi}
+          derniers={DERNIERS}
+          libelle="matière(s)"
+          onDataChange={refresh}
           filters={{ etablissement: etablissementId }}
           createDefaults={{ etablissement: etablissementId }}
           fields={[
@@ -182,6 +196,9 @@ export default function ClassesPage() {
         <CrudPage
           title=""
           apiResource={seriesApi}
+          derniers={DERNIERS}
+          libelle="série(s)"
+          onDataChange={refresh}
           fields={[
             { name: "niveau", label: "Niveau associé", type: "select", options: niveauOptions, required: true },
             { name: "nom", label: "Nom de la série (ex: Sciences Exactes, Littérature)", required: true },

@@ -211,6 +211,9 @@ class Classe(TimeStampedModel):
 
     @property
     def effectif_actuel(self):
+        # Déjà calculé par la requête de la liste (ClasseViewSet) : évite une requête par classe
+        if hasattr(self, "effectif_annote"):
+            return self.effectif_annote
         return self.inscriptions.filter(statut="active").count()
 
 

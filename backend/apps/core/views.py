@@ -28,6 +28,7 @@ from apps.core.serializers import (
     PeriodeSerializer,
     SerieSerializer,
 )
+from django.db.models import Count, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import PermissionDenied
@@ -128,26 +129,33 @@ class PeriodeViewSet(EtablissementScopedMixin, viewsets.ModelViewSet):
 
 class NiveauViewSet(EtablissementScopedMixin, viewsets.ModelViewSet):
     etablissement_field = "etablissement"
-    queryset = Niveau.objects.all()
+    queryset = Niveau.objects.order_by("etablissement", "ordre", "id")
     serializer_class = NiveauSerializer
     permission_classes = [IsAdminOrReadOnly]
+    pagination_class = PaginationListeDeReference
     filterset_fields = ["etablissement", "cycle"]
 
 
 class SerieViewSet(EtablissementScopedMixin, viewsets.ModelViewSet):
     etablissement_field = "niveau__etablissement"
-    queryset = Serie.objects.all()
+    queryset = Serie.objects.order_by("niveau__ordre", "nom", "id")
     serializer_class = SerieSerializer
     permission_classes = [IsAdminOrReadOnly]
+    pagination_class = PaginationListeDeReference
     filterset_fields = ["niveau"]
 
 
 class ClasseViewSet(EtablissementScopedMixin, viewsets.ModelViewSet):
     etablissement_field = "etablissement"
     etablissement_coherence = ("etablissement", "niveau__etablissement", "annee_scolaire__etablissement")
-    queryset = Classe.objects.select_related("niveau", "serie", "annee_scolaire", "professeur_principal")
+    queryset = (
+        Classe.objects.select_related("niveau", "serie", "annee_scolaire", "professeur_principal")
+        .annotate(effectif_annote=Count("inscriptions", filter=Q(inscriptions__statut="active"), distinct=True))
+        .order_by("niveau__ordre", "nom", "id")
+    )
     serializer_class = ClasseSerializer
     permission_classes = [IsAdminOrReadOnly]
+    pagination_class = PaginationListeDeReference
     filterset_fields = ["etablissement", "annee_scolaire", "niveau", "serie"]
     search_fields = ["nom"]
 

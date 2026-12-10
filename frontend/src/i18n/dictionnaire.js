@@ -982,6 +982,9 @@ inscrits	enrolled	مسجلون
 élève inscrit	enrolled student	تلميذ مسجل
 sur	of	من أصل
 Affichage	Showing	العرض
+niveau(x)	level(s)	مستوى/مستويات
+matière(s)	subject(s)	مادة/مواد
+série(s)	stream(s)	شعبة/شعب
 Factures par classe	Invoices by class	الفواتير حسب القسم
 Voir les factures	View invoices	عرض الفواتير
 Facturer toute la classe	Invoice the whole class	فوترة القسم كاملًا

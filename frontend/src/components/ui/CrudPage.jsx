@@ -3,6 +3,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import PageHeader from "./PageHeader";
 import DataTable from "./DataTable";
 import Modal from "./Modal";
+import Pagination from "./Pagination";
 import { useFetch } from "../../hooks/useFetch";
 import { useToast, extractErrorMessage } from "../../context/ToastContext";
 
@@ -11,16 +12,23 @@ import { useToast, extractErrorMessage } from "../../context/ToastContext";
  *
  * fields: [{ name, label, type: 'text'|'number'|'date'|'select'|'checkbox'|'textarea', options?, required? }]
  * columns: colonnes DataTable (voir DataTable.jsx) — si omis, dérivées de `fields`.
+ * derniers: nombre de lignes par page, les dernières enregistrées en premier, avec pagination (ex. 100).
+ * libelle: nom des lignes dans le compteur de la pagination (ex. « classe(s) »).
  */
-export default function CrudPage({ title, subtitle, apiResource, fields, columns, filters, createDefaults, canDelete = true, canCreate = true, onDataChange }) {
+export default function CrudPage({ title, subtitle, apiResource, fields, columns, filters, createDefaults, canDelete = true, canCreate = true, onDataChange, derniers, libelle }) {
   const { notify } = useToast();
   const [query, setQuery] = useState(filters || {});
 
+  const [page, setPage] = useState(1);
+  const [taille, setTaille] = useState(derniers);
+
   useEffect(() => {
     setQuery(filters || {});
+    setPage(1);
   }, [JSON.stringify(filters)]);
 
-  const { data, loading, reload } = useFetch(() => apiResource.list(query), [JSON.stringify(query)]);
+  const params = derniers ? { ...query, ordering: "-created_at,-id", page, page_size: taille } : query;
+  const { data, loading, reload } = useFetch(() => apiResource.list(params), [JSON.stringify(params)]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({});
@@ -65,7 +73,9 @@ export default function CrudPage({ title, subtitle, apiResource, fields, columns
         notify("Créé avec succès.", "success");
       }
       setModalOpen(false);
-      reload();
+      // Un nouvel élément est en tête de la première page : on y revient pour le voir
+      if (!editing && page > 1) setPage(1);
+      else reload();
       onDataChange?.();
     } catch (err) {
       notify(extractErrorMessage(err), "error");
@@ -79,7 +89,9 @@ export default function CrudPage({ title, subtitle, apiResource, fields, columns
     try {
       await apiResource.remove(row.id);
       notify("Supprimé.", "success");
-      reload();
+      // Dernière ligne de la page supprimée : cette page n'existe plus, on revient à la précédente
+      if (derniers && page > 1 && rows.length === 1) setPage(page - 1);
+      else reload();
       onDataChange?.();
     } catch (err) {
       notify(extractErrorMessage(err), "error");
@@ -130,7 +142,15 @@ export default function CrudPage({ title, subtitle, apiResource, fields, columns
       <DataTable columns={[...cols, actionCol]} rows={rows} loading={loading} />
 
       {/* Liste paginée par le serveur : on signale quand tout n'est pas affiché */}
-      {typeof data?.count === "number" && data.count > rows.length && (
+      {derniers && (
+        <div className="mt-4">
+          <Pagination
+            page={page} taille={taille} total={data?.count ?? 0} chargement={loading} libelle={libelle}
+            onPage={setPage} onTaille={(t) => { setTaille(t); setPage(1); }}
+          />
+        </div>
+      )}
+      {!derniers && typeof data?.count === "number" && data.count > rows.length && (
         <p className="mt-3 text-xs text-slate-500">
           <strong className="tabular-nums text-slate-700">{rows.length}</strong> premier(s) affiché(s) sur{" "}
           <strong className="tabular-nums text-slate-700">{data.count}</strong>.

@@ -1,11 +1,13 @@
 """Tests du cloisonnement multi-établissements (apps/core/tenancy.py)."""
 import datetime
 
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
-from apps.core.models import AnneeScolaire, Classe, CreneauEmploiDuTemps, Etablissement, Matiere, Niveau
+from apps.core.models import AnneeScolaire, Classe, CreneauEmploiDuTemps, Etablissement, Matiere, Niveau, Serie
 from apps.students.models import Eleve, Inscription
 
 
@@ -118,6 +120,43 @@ class ListeMatieresTests(TestCase):
         self.assertEqual(r.data["results"][0]["nom"], "Matière 000")  # ordre d'ajout
         self.assertEqual(r.data["results"][-1]["nom"], "Matière 199")
         self.assertEqual(len(client.get("/api/v1/matieres/", {"page_size": 500}).data["results"]), 230)
+
+
+class ListesClassesNiveauxSeriesTests(TestCase):
+    """Page « Classes & Niveaux » : 100 derniers enregistrés, et aucune liste coupée à 25."""
+
+    def test_100_derniers_et_liste_entiere(self):
+        etab, classe, eleve = creer_etablissement("LST")
+        creer_etablissement("AUT")  # un autre établissement ne doit jamais apparaître
+        annee, niveau = classe.annee_scolaire, classe.niveau
+        for i in range(129):
+            Niveau.objects.create(etablissement=etab, nom=f"N{i:03d}", cycle="primaire", ordre=5)
+            Serie.objects.create(niveau=niveau, nom=f"S{i:03d}")
+            Classe.objects.create(etablissement=etab, annee_scolaire=annee, niveau=niveau, nom=f"C{i:03d}")
+            Matiere.objects.create(etablissement=etab, nom=f"M{i:03d}")
+        Inscription.objects.create(eleve=eleve, classe=classe, annee_scolaire=annee)
+        admin = User.objects.create_user(email="l@lst.ml", password="x", role="admin", etablissement_courant=etab)
+        admin.etablissements.add(etab)
+        client = APIClient(HTTP_HOST="localhost")
+        client.force_authenticate(admin)
+
+        # (adresse, préfixe, total) : classes et niveaux comptent aussi celui de creer_etablissement
+        for url, prefixe, total in [("classes", "C", 130), ("niveaux", "N", 130), ("series", "S", 129), ("matieres", "M", 129)]:
+            with self.subTest(url):
+                params = {"ordering": "-created_at,-id", "page_size": 100}
+                p1 = client.get(f"/api/v1/{url}/", {**params, "page": 1}).data
+                p2 = client.get(f"/api/v1/{url}/", {**params, "page": 2}).data
+                self.assertEqual((p1["count"], len(p1["results"]), len(p2["results"])), (total, 100, total - 100))
+                self.assertEqual(p1["results"][0]["nom"], f"{prefixe}128")  # le dernier enregistré en tête
+                self.assertEqual(len({x["id"] for x in p1["results"] + p2["results"]}), total)  # ni doublon ni oubli
+                # Menus déroulants : tout est renvoyé sans paramètre
+                self.assertEqual(len(client.get(f"/api/v1/{url}/").data["results"]), total)
+
+        classes = client.get("/api/v1/classes/").data["results"]
+        self.assertEqual({c["nom"]: c["effectif_actuel"] for c in classes if c["effectif_actuel"]}, {classe.nom: 1})
+        with CaptureQueriesContext(connection) as requetes:
+            client.get("/api/v1/classes/", {"page_size": 100})
+        self.assertLess(len(requetes), 10)  # et non une requête par classe
 
 
 class ListeEmploisDuTempsTests(TestCase):
