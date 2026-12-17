@@ -67,6 +67,7 @@ class ClasseSerializer(serializers.ModelSerializer):
     niveau_nom = serializers.CharField(source="niveau.nom", read_only=True)
     serie_nom = serializers.CharField(source="serie.nom", read_only=True)
     annee_scolaire_libelle = serializers.CharField(source="annee_scolaire.libelle", read_only=True)
+    annee_scolaire_courante = serializers.BooleanField(source="annee_scolaire.est_courante", read_only=True)
     professeur_principal_nom = serializers.SerializerMethodField()
 
     class Meta:

@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 
@@ -195,3 +197,63 @@ class DecisionPassage(TimeStampedModel):
     @property
     def est_admis(self):
         return self.decision in ("admis", "fin_cycle")
+
+
+class SujetEvaluation(TimeStampedModel):
+    """Sujet d'une épreuve (devoir, composition, examen trimestriel...) préparé par un enseignant.
+
+    Le sujet est écrit dans l'application (texte) ou déposé (PDF ou photo). Il est mis en page en A4 avec
+    l'en-tête de l'établissement (apps/academics/sujets.py), puis imprimé par l'administration ou le
+    surveillant une fois envoyé. Les élèves et les parents n'y ont jamais accès.
+    Le fichier déposé est gardé en base de données : l'hébergement n'a pas de disque permanent.
+    """
+    TYPE_CHOICES = [
+        ("interrogation", "Interrogation"),
+        ("devoir", "Devoir"),
+        ("composition", "Composition"),
+        ("examen", "Examen trimestriel"),
+    ]
+    STATUT_CHOICES = [
+        ("brouillon", "Brouillon"),
+        ("envoye", "Envoyé à l'administration"),
+        ("imprime", "Imprimé"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    etablissement = models.ForeignKey("core.Etablissement", on_delete=models.CASCADE, related_name="sujets_evaluation")
+    classe = models.ForeignKey("core.Classe", on_delete=models.CASCADE, related_name="sujets_evaluation")
+    matiere = models.ForeignKey("core.Matiere", on_delete=models.CASCADE, related_name="sujets_evaluation")
+    periode = models.ForeignKey("core.Periode", on_delete=models.SET_NULL, null=True, blank=True, related_name="sujets_evaluation")
+    enseignant = models.ForeignKey("staff.Enseignant", on_delete=models.SET_NULL, null=True, blank=True, related_name="sujets_evaluation")
+    auteur = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    type_sujet = models.CharField(max_length=15, choices=TYPE_CHOICES, default="devoir")
+    titre = models.CharField(max_length=200, blank=True, help_text="Facultatif : remplace le titre composé du type et de la période")
+    date_epreuve = models.DateField(null=True, blank=True)
+    duree = models.CharField(max_length=40, blank=True, help_text="Ex : 2 heures")
+    consignes = models.TextField(blank=True)
+    contenu = models.TextField(blank=True, help_text="Sujet écrit dans l'application ; une ligne commençant par # devient un titre")
+    fichier_contenu = models.BinaryField(null=True, blank=True)
+    fichier_nom = models.CharField(max_length=255, blank=True)
+    fichier_type = models.CharField(max_length=60, blank=True)
+    statut = models.CharField(max_length=10, choices=STATUT_CHOICES, default="brouillon")
+    envoye_le = models.DateTimeField(null=True, blank=True)
+    imprime_le = models.DateTimeField(null=True, blank=True)
+    imprime_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Sujet d'évaluation"
+        verbose_name_plural = "Sujets d'évaluation"
+
+    def __str__(self):
+        return f"{self.intitule} — {self.matiere} — {self.classe}"
+
+    @property
+    def intitule(self):
+        """« Composition du 1er trimestre », ou le titre choisi par l'enseignant."""
+        if self.titre:
+            return self.titre
+        texte = self.get_type_sujet_display()
+        if self.periode_id:
+            texte += f" — {self.periode.libelle}"
+        return texte

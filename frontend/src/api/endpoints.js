@@ -113,6 +113,16 @@ export const bulletinsApi = {
   pdfPathA5: (id) => `/bulletins/${id}/pdf/?taille=a5`,
 };
 export const tableauxHonneurApi = resource("/tableaux-honneur");
+/** Sujets de devoirs, compositions et examens : écrits ou déposés par l'enseignant, imprimés en A4 par l'administration. */
+export const sujetsApi = {
+  ...resource("/sujets"),
+  // Toujours en multipart : le sujet peut contenir un fichier (PDF ou photo)
+  create: (formData) => api.post("/sujets/", formData).then((r) => r.data),
+  update: (id, formData) => api.patch(`/sujets/${id}/`, formData).then((r) => r.data),
+  pdfPath: (id) => `/sujets/${id}/pdf/`,
+  envoyer: (id) => api.post(`/sujets/${id}/envoyer/`).then((r) => r.data),
+  imprime: (id) => api.post(`/sujets/${id}/imprime/`).then((r) => r.data),
+};
 /** Passage en classe supérieure : décisions de fin d'année et transfert vers l'année suivante. */
 export const passagesApi = {
   vue: (params) => api.get("/passages/", { params }).then((r) => r.data),
@@ -137,6 +147,8 @@ export const exportsApi = {
 export const documentsGeneresApi = {
   ...resource("/documents"),
   pdfPath: (id) => `/documents/${id}/pdf/`,
+  // Même document pour toute une classe (ou les élèves cochés) : un seul PDF qui les rassemble
+  genererClasse: (data) => api.post("/documents/generer_classe/", data, { responseType: "blob" }),
 };
 
 // --- Finance --------------------------------------------------------------

@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
-export const TAILLES_PAGE = [25, 50, 100, 200];
+export const TAILLES_PAGE = [25, 50, 100, 200, 500, 1000, 5000];
 
 /**
  * Compteur « 1–25 sur 132 élève(s) », choix du nombre de lignes par page et navigation entre les pages.

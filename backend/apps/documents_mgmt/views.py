@@ -1,6 +1,10 @@
+import io
+
 from django.core.files.base import ContentFile
+from django.db import transaction
 from django.http import FileResponse
-from rest_framework import viewsets
+from rest_framework import serializers, viewsets
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -9,7 +13,8 @@ from apps.core.pdf_utils import generer_document_administratif_pdf
 from apps.core.permissions import IsAdmin
 from apps.documents_mgmt.models import DocumentGenere
 from apps.documents_mgmt.serializers import DocumentGenereSerializer
-from apps.core.tenancy import EtablissementScopedMixin
+from apps.core.pagination import PaginationAjustable
+from apps.core.tenancy import EtablissementScopedMixin, classe_du_perimetre
 
 TITRES = {
     "certificat_scolarite": "Certificat de scolarité",
@@ -58,11 +63,24 @@ TYPE_ETABLISSEMENT_LABELS = {
 class DocumentGenereViewSet(EtablissementScopedMixin, viewsets.ModelViewSet):
     etablissement_field = ("eleve__etablissement", "employe__etablissement")
     serializer_class = DocumentGenereSerializer
+    pagination_class = PaginationAjustable
     filterset_fields = ["type_document", "eleve", "employe"]
-    search_fields = ["reference", "objet"]
+    search_fields = ["reference", "objet", "eleve__nom", "eleve__prenom", "eleve__matricule", "employe__nom", "employe__prenom"]
+
+    # Nombre maximal d'élèves par génération groupée (une classe tient largement dedans)
+    MAX_PAR_CLASSE = 1000
 
     def get_queryset(self):
-        qs = DocumentGenere.objects.select_related("eleve", "employe", "inscription")
+        qs = DocumentGenere.objects.select_related("eleve", "employe", "inscription__classe").order_by("-created_at", "id")
+        params = self.request.query_params
+        # ?categorie=eleve|employe : onglets « Documents élèves » / « Documents employés »
+        categorie = params.get("categorie")
+        if categorie == "eleve":
+            qs = qs.filter(type_document__in=[t for t, _ in DocumentGenere.TYPES_ELEVE])
+        elif categorie == "employe":
+            qs = qs.filter(type_document__in=[t for t, _ in DocumentGenere.TYPES_EMPLOYE])
+        if params.get("classe"):
+            qs = qs.filter(eleve__inscriptions__classe_id=params["classe"], eleve__inscriptions__statut="active").distinct()
         user = self.request.user
         if user.est_admin:
             return qs
@@ -95,9 +113,16 @@ class DocumentGenereViewSet(EtablissementScopedMixin, viewsets.ModelViewSet):
                 {"detail": "Impossible de déterminer l'établissement : sélectionnez un élève ou configurez votre établissement courant."},
                 status=400,
             )
+        buffer = self._fabriquer_pdf(doc, etablissement, titre)
+        doc.fichier_pdf.save(f"{doc.reference}.pdf", ContentFile(buffer.getvalue()), save=True)
+        buffer.seek(0)
+        return FileResponse(buffer, as_attachment=False, filename=f"{doc.reference}.pdf", content_type="application/pdf")
+
+    def _fabriquer_pdf(self, doc, etablissement, titre=None):
+        titre = titre or TITRES.get(doc.type_document, doc.get_type_document_display())
         lignes = self._construire_contenu(doc)
         tableau = self._construire_tableau_releve(doc.eleve) if (doc.type_document == "certificat_scolarite" and doc.eleve) else None
-        buffer = generer_document_administratif_pdf(
+        return generer_document_administratif_pdf(
             titre=titre, etablissement=etablissement, contenu_lignes=lignes,
             destinataire=str(doc.eleve or doc.employe or ""), reference=doc.reference,
             signataire_titre=SIGNATAIRES_PARTICULIERS.get(doc.type_document, ""),
@@ -105,9 +130,64 @@ class DocumentGenereViewSet(EtablissementScopedMixin, viewsets.ModelViewSet):
             preambule_lignes=self._construire_preambule(doc, etablissement),
             tableau=tableau,
         )
-        doc.fichier_pdf.save(f"{doc.reference}.pdf", ContentFile(buffer.getvalue()), save=True)
-        buffer.seek(0)
-        return FileResponse(buffer, as_attachment=False, filename=f"{doc.reference}.pdf", content_type="application/pdf")
+
+    @action(detail=False, methods=["post"])
+    def generer_classe(self, request):
+        """Génère le même document pour les élèves d'une classe (tous, ou ceux de `eleves`) :
+        un document archivé par élève et un seul PDF qui les rassemble, prêt à imprimer."""
+        import pypdfium2 as pdfium
+
+        from apps.students.models import Inscription
+
+        if not request.user.est_admin:
+            raise PermissionDenied("Réservé à l'administration.")
+        data = request.data
+        type_document = data.get("type_document")
+        if type_document not in dict(DocumentGenere.TYPES_ELEVE):
+            raise serializers.ValidationError({"type_document": "Choisissez un document destiné aux élèves."})
+        if not data.get("classe"):
+            raise serializers.ValidationError({"classe": "Choisissez une classe."})
+        classe = classe_du_perimetre(request.user, data["classe"])
+
+        inscriptions = (
+            Inscription.objects.filter(classe=classe, statut="active")
+            .select_related("eleve__etablissement").order_by("eleve__nom", "eleve__prenom")
+        )
+        choisis = data.get("eleves")
+        if choisis:
+            inscriptions = inscriptions.filter(eleve_id__in=[str(i) for i in choisis])
+        inscriptions = list(inscriptions[: self.MAX_PAR_CLASSE + 1])
+        if not inscriptions:
+            raise serializers.ValidationError({"eleves": "Aucun élève inscrit dans cette classe pour ce choix."})
+        if len(inscriptions) > self.MAX_PAR_CLASSE:
+            raise serializers.ValidationError({"eleves": f"{self.MAX_PAR_CLASSE} élèves au maximum par génération."})
+
+        champs = {}
+        for champ in ("date_evenement", "date_fin_evenement"):
+            valeur = data.get(champ) or None
+            champs[champ] = serializers.DateField(allow_null=True).run_validation(valeur) if valeur else None
+        champs["objet"] = str(data.get("objet") or "")[:255]
+        champs["lieu_evenement"] = str(data.get("lieu_evenement") or "")[:200]
+
+        titre = TITRES.get(type_document)
+        etablissement = classe.etablissement
+        recueil = pdfium.PdfDocument.new()
+        with transaction.atomic():
+            for inscription in inscriptions:
+                doc = DocumentGenere.objects.create(
+                    type_document=type_document, eleve=inscription.eleve, inscription=inscription,
+                    genere_par=request.user, **champs,
+                )
+                page = pdfium.PdfDocument(self._fabriquer_pdf(doc, etablissement, titre).getvalue())
+                recueil.import_pages(page)
+        sortie = io.BytesIO()
+        recueil.save(sortie)
+        sortie.seek(0)
+        nom = f"{type_document}_{classe.nom}.pdf".replace(" ", "_").replace("/", "-")
+        reponse = FileResponse(sortie, as_attachment=False, filename=nom, content_type="application/pdf")
+        reponse["X-Documents-Generes"] = str(len(inscriptions))
+        reponse["Access-Control-Expose-Headers"] = "X-Documents-Generes"
+        return reponse
 
     def _construire_contenu(self, doc):
         if doc.contenu_texte:

@@ -25,6 +25,7 @@ const EnseignantsPage = lazy(() => import("./pages/staff/EnseignantsPage"));
 const BulletinsPage = lazy(() => import("./pages/academics/BulletinsPage"));
 const TableauHonneurPage = lazy(() => import("./pages/academics/TableauHonneurPage"));
 const PassagesPage = lazy(() => import("./pages/academics/PassagesPage"));
+const SujetsPage = lazy(() => import("./pages/academics/SujetsPage"));
 const DocumentsPage = lazy(() => import("./pages/documents/DocumentsPage"));
 const FacturesPage = lazy(() => import("./pages/finance/FacturesPage"));
 const PaiePage = lazy(() => import("./pages/payroll/PaiePage"));
@@ -106,6 +107,7 @@ export default function App() {
 
                 <Route element={<ProtectedRoute roles={VIE_SCOLAIRE_ROLES} />}>
                   <Route path="/absences" element={<AbsencesPage />} />
+                  <Route path="/sujets" element={<SujetsPage />} />
                 </Route>
 
                 <Route element={<ProtectedRoute roles={FINANCE_ROLES} />}>

@@ -9,6 +9,7 @@ from apps.academics.views import (
     NoteViewSet,
     PassagesView,
     PremiersDeClasseView,
+    SujetEvaluationViewSet,
     TableauHonneurViewSet,
     TypeEvaluationViewSet,
 )
@@ -23,6 +24,7 @@ router.register(r"tableaux-honneur", TableauHonneurViewSet, basename="tableau-ho
 router.register(r"examens", ExamenViewSet, basename="examen")
 router.register(r"tableau-honneur", PremiersDeClasseView, basename="tableau-honneur-premiers")
 router.register(r"passages", PassagesView, basename="passages")
+router.register(r"sujets", SujetEvaluationViewSet, basename="sujet")
 router.register(r"exports", ExportResultatsView, basename="export-resultats")
 
 urlpatterns = router.urls

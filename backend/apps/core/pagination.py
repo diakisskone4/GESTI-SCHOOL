@@ -3,10 +3,11 @@ from rest_framework.pagination import PageNumberPagination
 
 
 class PaginationAjustable(PageNumberPagination):
-    """25 lignes par défaut ; ?page_size= permet d'en afficher davantage (500 au maximum)."""
+    """25 lignes par défaut ; ?page_size= permet d'en afficher davantage (5000 au maximum,
+    comme le choix « Lignes par page » des écrans)."""
     page_size = 25
     page_size_query_param = "page_size"
-    max_page_size = 500
+    max_page_size = 5000
 
 
 class PaginationListeDeReference(PaginationAjustable):

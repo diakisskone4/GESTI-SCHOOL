@@ -3,22 +3,26 @@ from decimal import Decimal, InvalidOperation
 
 import openpyxl
 from django.db import transaction
-from django.db.models import ProtectedError
+from django.db.models import Count, F, ProtectedError, Q
 from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import serializers, status, viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.academics.models import Bulletin, Evaluation, Examen, MoyenneMatiere, Note, TableauHonneur, TypeEvaluation
+from apps.academics.models import (
+    Bulletin, Evaluation, Examen, MoyenneMatiere, Note, SujetEvaluation, TableauHonneur, TypeEvaluation,
+)
 from apps.academics.serializers import (
     BulletinSerializer,
     EvaluationSerializer,
     ExamenSerializer,
     MoyenneMatiereSerializer,
     NoteSerializer,
+    SujetEvaluationSerializer,
     TableauHonneurSerializer,
     TypeEvaluationSerializer,
 )
@@ -29,6 +33,7 @@ from apps.academics.services import (
     moyenne_ponderee,
 )
 from apps.core.models import Classe, Periode
+from apps.core.pagination import PaginationAjustable, PaginationListeComplete
 from apps.core.permissions import IsAdmin, IsAdminOrEnseignantReadWrite, IsAdminOrReadOnly
 from apps.core.tenancy import EtablissementScopedMixin, classe_du_perimetre, verifier_etablissement
 
@@ -246,10 +251,14 @@ class BulletinViewSet(EtablissementScopedMixin, viewsets.ModelViewSet):
     de leur(s) propre(s) enfant(s) (accès restreint côté requête)."""
     etablissement_field = "inscription__eleve__etablissement"
     serializer_class = BulletinSerializer
-    filterset_fields = ["inscription", "inscription__eleve", "periode", "valide"]
+    # Tous les bulletins d'une classe en une fois (?page_size= jusqu'à 5000)
+    pagination_class = PaginationListeComplete
+    filterset_fields = ["inscription", "inscription__eleve", "inscription__classe", "periode", "valide"]
 
     def get_queryset(self):
-        qs = Bulletin.objects.select_related("inscription__eleve", "inscription__classe", "periode")
+        qs = Bulletin.objects.select_related("inscription__eleve", "inscription__classe", "periode").order_by(
+            "inscription__classe__nom", F("rang").asc(nulls_last=True), "inscription__eleve__nom", "inscription__eleve__prenom", "id",
+        )
         user = self.request.user
         if user.est_admin or user.est_enseignant:
             return qs
@@ -597,3 +606,116 @@ class PassagesView(viewsets.ViewSet):
         if resultat["conservees"]:
             detail += f" {len(resultat['conservees'])} conservée(s) car elles ont déjà des notes."
         return Response({**resultat, "detail": detail})
+
+
+class SujetEvaluationViewSet(EtablissementScopedMixin, viewsets.ModelViewSet):
+    """Sujets de devoirs, compositions et examens trimestriels.
+
+    - Enseignant : écrit ou dépose ses sujets, les envoie à l'administration ; il ne voit que les siens.
+    - Administration et surveillant : voient les sujets envoyés, les téléchargent en A4 et les marquent imprimés.
+      L'administration peut aussi créer un sujet pour un enseignant.
+    - Élèves, parents et comptable : aucun accès (sujets confidentiels jusqu'à l'épreuve).
+    """
+    etablissement_field = "etablissement"
+    etablissement_coherence = ("etablissement", "classe__etablissement", "matiere__etablissement")
+    serializer_class = SujetEvaluationSerializer
+    pagination_class = PaginationAjustable
+    filterset_fields = ["classe", "matiere", "periode", "type_sujet", "statut", "enseignant"]
+    search_fields = ["titre", "matiere__nom", "classe__nom", "enseignant__nom", "enseignant__prenom"]
+
+    def get_permissions(self):
+        return [PeutGererSujets()]
+
+    def get_queryset(self):
+        qs = SujetEvaluation.objects.select_related(
+            "classe__annee_scolaire", "matiere", "periode", "enseignant", "etablissement", "imprime_par",
+        ).defer("fichier_contenu").annotate(
+            effectif_classe=Count("classe__inscriptions", filter=Q(classe__inscriptions__statut="active"), distinct=True)
+        ).order_by("-created_at", "id")
+        user = self.request.user
+        if self.action == "pdf":
+            qs = qs.defer(None)
+        if user.est_enseignant:
+            return qs.filter(enseignant__user=user)
+        if user.est_admin:
+            return qs.filter(Q(auteur=user) | ~Q(statut="brouillon"))
+        if user.est_surveillant:
+            return qs.exclude(statut="brouillon")
+        return qs.none()
+
+    def _modifiable(self, sujet):
+        if sujet.statut == "imprime":
+            raise PermissionDenied("Ce sujet est déjà imprimé : il ne peut plus être modifié.")
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        from apps.core.tenancy import etablissement_actif_id
+        from apps.staff.models import Enseignant
+
+        actif = etablissement_actif_id(user)
+        if actif in (None, -1):
+            raise PermissionDenied("Choisissez d'abord un établissement.")
+        enseignant = serializer.validated_data.get("enseignant")
+        if user.est_enseignant:
+            enseignant = Enseignant.objects.filter(user=user, etablissement_id=actif).first()
+            if enseignant is None:
+                raise PermissionDenied("Votre compte n'est relié à aucune fiche enseignant de cet établissement.")
+        serializer.save(etablissement_id=actif, auteur=user, enseignant=enseignant)
+
+    def perform_update(self, serializer):
+        self._modifiable(serializer.instance)
+        if self.request.user.est_enseignant:
+            serializer.validated_data.pop("enseignant", None)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._modifiable(instance)
+        instance.delete()
+
+    @action(detail=True, methods=["get"])
+    def pdf(self, request, pk=None):
+        """Le sujet mis en page en A4, avec l'en-tête de l'établissement."""
+        from apps.academics.sujets import generer_sujet_pdf, nom_fichier_pdf
+
+        sujet = self.get_object()
+        return FileResponse(generer_sujet_pdf(sujet), as_attachment=False, filename=nom_fichier_pdf(sujet), content_type="application/pdf")
+
+    @action(detail=True, methods=["post"])
+    def envoyer(self, request, pk=None):
+        """L'enseignant transmet le sujet : l'administration et les surveillants sont prévenus."""
+        sujet = self.get_object()
+        if sujet.statut != "brouillon":
+            raise PermissionDenied("Ce sujet a déjà été envoyé.")
+        sujet.statut, sujet.envoye_le = "envoye", timezone.now()
+        sujet.save(update_fields=["statut", "envoye_le", "updated_at"])
+        from apps.accounts.models import User
+        from apps.communication.services import notifier_utilisateur
+
+        auteur = str(sujet.enseignant) if sujet.enseignant_id else request.user.get_full_name()
+        destinataires = User.objects.filter(
+            Q(role__in=["admin", "surveillant"]), etablissements=sujet.etablissement, is_active=True,
+        ).exclude(pk=request.user.pk).distinct()
+        for destinataire in destinataires:
+            notifier_utilisateur(destinataire, "Sujet à imprimer",
+                                 f"{auteur} a envoyé le sujet « {sujet.intitule} » de {sujet.matiere.nom} pour la classe {sujet.classe.nom}.")
+        return Response(self.get_serializer(sujet).data)
+
+    @action(detail=True, methods=["post"])
+    def imprime(self, request, pk=None):
+        """L'administration ou le surveillant indique que les copies du sujet sont imprimées."""
+        if not (request.user.est_admin or request.user.est_surveillant):
+            raise PermissionDenied("Seuls l'administration et les surveillants impriment les sujets.")
+        sujet = self.get_object()
+        if sujet.statut == "brouillon":
+            raise PermissionDenied("Ce sujet n'a pas encore été envoyé par l'enseignant.")
+        sujet.statut, sujet.imprime_le, sujet.imprime_par = "imprime", timezone.now(), request.user
+        sujet.save(update_fields=["statut", "imprime_le", "imprime_par", "updated_at"])
+        return Response(self.get_serializer(sujet).data)
+
+
+class PeutGererSujets(IsAuthenticated):
+    def has_permission(self, request, view):
+        u = request.user
+        return super().has_permission(request, view) and (u.est_admin or u.est_enseignant or u.est_surveillant) and (
+            request.method in ("GET", "HEAD", "OPTIONS") or view.action in ("imprime",) or not u.est_surveillant
+        )

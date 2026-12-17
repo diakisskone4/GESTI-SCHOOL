@@ -1043,10 +1043,110 @@ min	min	د
 dans	in	في
 une colonne « Classe » dans le tableau ;	a “Class” column in the table;	عمود «القسم» في الجدول؛
 un titre au-dessus du tableau (« Classe : 6e A ») ;	a title above the table (“Class: 6e A”);	عنوان فوق الجدول («القسم: 6e A»)؛
+Sujets d'évaluation	Exam papers	مواضيع التقييم
+Nouveau sujet	New paper	موضوع جديد
+Modifier le sujet	Edit paper	تعديل الموضوع
+Brouillons	Drafts	المسودات
+Envoyés	Sent	المرسلة
+Imprimés	Printed	المطبوعة
+À imprimer	To print	للطباعة
+Imprimer	Print	طباعة
+Aperçu	Preview	معاينة
+Envoyer	Send	إرسال
+Brouillon	Draft	مسودة
+Imprimé	Printed	مطبوع
+Envoyé à l'administration	Sent to the administration	أُرسل إلى الإدارة
+Fichier déposé	File uploaded	ملف مرفوع
+Interrogation	Quiz	استجواب
+Devoir	Test	فرض
+Composition	Exam	اختبار
+Examen trimestriel	End-of-term exam	امتحان فصلي
+Classe *	Class *	القسم *
+Matière *	Subject *	المادة *
+Type d'épreuve	Type of test	نوع الاختبار
+Trimestre / période	Term / period	الفصل / الفترة
+Date de l'épreuve	Date of the test	تاريخ الاختبار
+Durée	Duration	المدة
+Titre (facultatif)	Title (optional)	العنوان (اختياري)
+Choisir une classe	Choose a class	اختر قسمًا
+Choisir une matière	Choose a subject	اختر مادة
+Choisissez d'abord la classe	Choose the class first	اختر القسم أولًا
+Aucune	None	لا شيء
+Consignes aux élèves (facultatif)	Instructions for students (optional)	تعليمات للتلاميذ (اختياري)
+Écrire le sujet	Write the paper	كتابة الموضوع
+Déposer un fichier (PDF ou photo)	Upload a file (PDF or photo)	رفع ملف (PDF أو صورة)
+Choisir un PDF ou une photo du sujet	Choose a PDF or a photo of the paper	اختر ملف PDF أو صورة للموضوع
+PDF (20 pages max.), JPG, PNG ou WEBP — 10 Mo max. Chaque page est ajustée en A4 sous l'en-tête de l'établissement.	PDF (20 pages max.), JPG, PNG or WEBP — 10 MB max. Each page is fitted to A4 under the school header.	PDF (20 صفحة كحد أقصى)، JPG، PNG أو WEBP — 10 ميغابايت كحد أقصى. تُضبط كل صفحة على مقاس A4 تحت ترويسة المؤسسة.
+Fichier Word : enregistrez-le d'abord en PDF (Fichier › Enregistrer sous › PDF).	Word file: first save it as PDF (File › Save as › PDF).	ملف Word: احفظه أولًا بصيغة PDF (ملف › حفظ باسم › PDF).
+Le texte écrit dans l'onglet « Écrire le sujet » sera ajouté après le fichier.	The text written in the “Write the paper” tab will be added after the file.	سيُضاف النص المكتوب في تبويب «كتابة الموضوع» بعد الملف.
+Une ligne qui commence par « # » devient un titre (Exercice 1, Partie A…). Laissez une ligne vide entre deux paragraphes.	A line starting with “#” becomes a heading (Exercise 1, Part A…). Leave a blank line between two paragraphs.	السطر الذي يبدأ بـ «#» يصبح عنوانًا (التمرين 1، الجزء أ…). اترك سطرًا فارغًا بين فقرتين.
+Enregistrer et voir en A4	Save and view in A4	حفظ وعرض بصيغة A4
+Imprimer le sujet	Print the paper	طباعة الموضوع
+Marquer comme imprimé	Mark as printed	وضع علامة «مطبوع»
+copie(s) à imprimer (élèves inscrits dans la classe)	copies to print (students enrolled in the class)	نسخة للطباعة (التلاميذ المسجلون في القسم)
+Ouvrez le PDF A4 et lancez l'impression (format A4, échelle 100 %).	Open the A4 PDF and print it (A4 format, 100% scale).	افتح ملف PDF بمقاس A4 واطبعه (مقاس A4، مقياس 100%).
+Une fois les copies prêtes, marquez le sujet comme imprimé : il ne pourra plus être modifié.	Once the copies are ready, mark the paper as printed: it can no longer be edited.	بعد تجهيز النسخ، ضع علامة «مطبوع» على الموضوع: لن يمكن تعديله بعد ذلك.
+Ouvrir le PDF pour l'imprimer	Open the PDF to print it	فتح ملف PDF لطباعته
+Supprimer le sujet	Delete the paper	حذف الموضوع
+Sujet supprimé.	Paper deleted.	تم حذف الموضوع.
+Sujet mis à jour.	Paper updated.	تم تحديث الموضوع.
+Sujet enregistré en brouillon.	Paper saved as a draft.	تم حفظ الموضوع كمسودة.
+Sujet marqué comme imprimé.	Paper marked as printed.	تم وضع علامة «مطبوع» على الموضوع.
+Sujet envoyé : l'administration et les surveillants sont prévenus.	Paper sent: the administration and supervisors have been notified.	تم إرسال الموضوع: تم إشعار الإدارة والمراقبين.
+Aucun sujet à afficher pour le moment.	No papers to show yet.	لا توجد مواضيع لعرضها حاليًا.
+Aucun sujet ici. Cliquez sur « Nouveau sujet » pour écrire ou déposer votre premier sujet.	No papers here. Click “New paper” to write or upload your first paper.	لا توجد مواضيع هنا. انقر على «موضوع جديد» لكتابة أو رفع موضوعك الأول.
+Rechercher (titre, matière, classe, enseignant)…	Search (title, subject, class, teacher)…	بحث (العنوان، المادة، القسم، الأستاذ)…
+Voir le sujet en A4	View the paper in A4	عرض الموضوع بمقاس A4
+Télécharger le PDF A4	Download the A4 PDF	تنزيل ملف PDF بمقاس A4
+Les sujets envoyés par les enseignants, prêts à imprimer en A4 avec l'en-tête de l'établissement.	Papers sent by teachers, ready to print in A4 with the school header.	المواضيع التي أرسلها الأساتذة، جاهزة للطباعة بمقاس A4 مع ترويسة المؤسسة.
+Écrivez ou déposez vos sujets de devoir, de composition et d'examen : ils sont mis en page en A4 avec l'en-tête de l'établissement, puis envoyés à l'administration pour l'impression.	Write or upload your test and exam papers: they are laid out in A4 with the school header, then sent to the administration for printing.	اكتب أو ارفع مواضيع الفروض والاختبارات والامتحانات: تُنسَّق بمقاس A4 مع ترويسة المؤسسة، ثم تُرسل إلى الإدارة للطباعة.
+Écrivez le sujet ou déposez-le en PDF ou en photo.	Write the paper or upload it as a PDF or a photo.	اكتب الموضوع أو ارفعه بصيغة PDF أو صورة.
+Les fichiers Word ne sont pas acceptés : enregistrez le sujet en PDF depuis Word, ou photographiez-le.	Word files are not accepted: save the paper as PDF from Word, or take a photo of it.	ملفات Word غير مقبولة: احفظ الموضوع بصيغة PDF من Word، أو التقط له صورة.
+Ce sujet est déjà imprimé : il ne peut plus être modifié.	This paper has already been printed: it can no longer be edited.	هذا الموضوع مطبوع بالفعل: لا يمكن تعديله.
+1. Classe	1. Class	1. القسم
+2. Période	2. Period	2. الفترة
+3. Matière	3. Subject	3. المادة
+Rechercher une classe…	Search for a class…	البحث عن قسم…
+Rechercher…	Search…	بحث…
+Chargement des classes...	Loading classes...	جارٍ تحميل الأقسام...
+Aucune classe ne correspond à la recherche.	No class matches the search.	لا يوجد قسم يطابق البحث.
+Aucune classe enregistrée pour cette année scolaire.	No class recorded for this school year.	لا توجد أقسام مسجلة لهذه السنة الدراسية.
+Autres classes	Other classes	أقسام أخرى
+Choisissez d'abord une classe.	Choose a class first.	اختر قسمًا أولًا.
+Aucune période pour cette année : créez-les dans « Années & Périodes ».	No period for this year: create them in “Years & Periods”.	لا توجد فترات لهذه السنة: أنشئها في «السنوات والفترات».
+Aucune matière enregistrée : ajoutez-les dans « Classes & Niveaux ».	No subject recorded: add them in “Classes & Levels”.	لا توجد مواد مسجلة: أضفها في «الأقسام والمستويات».
+Sélection :	Selection:	الاختيار:
+Certificats, convocations, fiches et attestations — par classe pour les élèves, et pour tout le personnel	Certificates, notices, forms and attestations — by class for students, and for all staff	شهادات واستدعاءات واستمارات وإفادات — حسب القسم للتلاميذ، ولجميع الموظفين
+Rechercher (référence, élève, matricule)…	Search (reference, student, ID number)…	بحث (المرجع، التلميذ، الرقم التسلسلي)…
+Rechercher (référence, employé)…	Search (reference, employee)…	بحث (المرجع، الموظف)…
+Toute une classe	A whole class	قسم كامل
+Un seul élève	A single student	تلميذ واحد
+Chargement des élèves...	Loading students...	جارٍ تحميل التلاميذ...
+Tous les élèves	All students	جميع التلاميذ
+Rechercher un élève…	Search for a student…	البحث عن تلميذ…
+Un document par élève coché, rassemblés dans un seul PDF (une page par élève) prêt à imprimer.	One document per ticked student, gathered in a single PDF (one page per student) ready to print.	وثيقة لكل تلميذ محدد، مجمعة في ملف PDF واحد (صفحة لكل تلميذ) جاهز للطباعة.
+Rechercher (nom, matricule, poste)…	Search (name, ID number, position)…	بحث (الاسم، الرقم التسلسلي، المنصب)…
+Tout le personnel	All staff	جميع الموظفين
+Aucun employé ne correspond.	No employee matches.	لا يوجد موظف مطابق.
+Aucun employé enregistré.	No employee recorded.	لا يوجد موظفون مسجلون.
+Choisissez une classe.	Choose a class.	اختر قسمًا.
+Cochez au moins un élève.	Tick at least one student.	حدد تلميذًا واحدًا على الأقل.
+Choisissez un employé dans la liste.	Choose an employee from the list.	اختر موظفًا من القائمة.
+Technique / entretien	Technical / maintenance	تقني / صيانة
 `;
 
 /** Textes dont une partie varie (nombres) : [expression, anglais, arabe] — $1, $2... reprennent les parties variables. */
 export const MODELES = [
+  [/^Générer (\d+) document\(s\)$/, "Generate $1 document(s)", "إنشاء $1 وثيقة"],
+  [/^(\d+) document\(s\) générés : un seul PDF prêt à imprimer\.$/, "$1 document(s) generated: a single PDF ready to print.", "تم إنشاء $1 وثيقة: ملف PDF واحد جاهز للطباعة."],
+  [/^\((\d+) au total\)$/, "($1 in total)", "($1 إجمالًا)"],
+  [/^Élève concerné \((\d+) dans la classe\)$/, "Student concerned ($1 in the class)", "التلميذ المعني ($1 في القسم)"],
+  [/^\((\d+) classe\(s\)\)$/, "($1 class(es))", "($1 قسم)"],
+  [/^\((\d+) classe\(s\) · (\d+) affichée\(s\)\)$/, "($1 class(es) · $2 shown)", "($1 قسم · $2 معروض)"],
+  [/^\((\d+) élève\(s\)\)$/, "($1 student(s))", "($1 تلميذ)"],
+  [/^(.+) \(en cours\)$/, "$1 (current)", "$1 (الحالية)"],
+  [/^Épreuve : (.+)$/, "Test: $1", "الاختبار: $1"],
+  [/^(\d+) copie\(s\) à imprimer$/, "$1 copies to print", "$1 نسخة للطباعة"],
   [/^(\d[\d\s ]*) élèves? inscrits?$/, "$1 enrolled students", "$1 تلميذ مسجل"],
   [/^(\d[\d\s ]*) élèves?$/, "$1 students", "$1 تلميذ"],
   [/^(\d+) cours$/, "$1 lessons", "$1 حصص"],
